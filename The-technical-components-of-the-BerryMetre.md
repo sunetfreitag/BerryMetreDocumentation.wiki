@@ -2,15 +2,16 @@
 The BerryMetre Core is an Arduino Pro Mini 5V that uses its digital pins to periodically activate and deactivate PN2222A transistors and their connected load resistors in order to simulate a realistic load for the connected solar cell, whose voltage is then measured at one of the analogue pins. This obviously only works within the limitations of the Arduino, i.e., for solar cells with a maximum voltage of 5V delivering a maximum of 40mA, but this is perfectly fine for the Berry Solar Cells produced during the workshop. While this working principle is slightly different from commercially available solar simulators, that measure a solar cell in discrete voltage steps between the open-circuit voltage Voc and the short-circuit current Isc, using only transistors and resistors keeps the cost of the device low. In essence, the minimum components for the BerryMetre Core are:
 * A 5V microcontroller
 * 12 PN2222A transistors
-* 12 base resistors
-* 12 load resistors
-For the base resistors, we have successfully worked with 330 Ohm and 680 Ohm resistors, and the load resistors have been selected based on commonly available sizes between around 100 Ohm and around 100 kOhm, with the majority of resistors spread between 100-1000 Ohm and 1-10 kOhm.
-Those components also make it easy to build a "breadboard" version of the BerryMetre Core using a standard Arduino Uno or Arduino Mega if you want to add more transistors and load resistors. The scan sequence to measure a solar cell has been implemented that all load resistors are off by default and the solar cell therefore is close to its Voc. For every step of the load sequence:
+* 12 base resistors (e.g., 330 Ohm or 680 Ohm)
+* 12 load resistors, common values between around 100 Ohm and around 100 kOhm
+
+The majority of resistors spread between 100-1000 Ohm and 1-10 kOhm. Those components also make it easy to build a "breadboard" version of the BerryMetre Core using a standard Arduino Uno or Arduino Mega if you want to add more transistors and load resistors. The scan sequence to measure a solar cell has been implemented that all load resistors are off by default and the solar cell therefore is close to its Voc. For every step of the load sequence:
 1. The transistor is switched to activate the load resistor
 2. Wait for a defined time to account for dwelling/responsoe of the solar cell
 3. Measure the resulting voltage at the analogue pin
 4. Deactivate the transistor and load resistor
 5. Wait again for a defined time to account for dwelling/response of the solar cell
+
 Using this sequence for every transistor/load resistor, the resistors are activated/deactivated from lowest resistance to highest resistance, taking the response time of the solar cell into account, which can have a significant effect on the results. The dwell time currently is the only parameter that can be configured externally, since it is the most important factor determining the responsiveness of the measurements. Higher dwell times give better measurements, but results in much slower measurements. 50ms is set as the default for the dwell time, but values as low as 25ms can still provide acceptable results while giving a good framerate for the visualisation of the data.
 
 # Communicating with the outside world
@@ -21,9 +22,15 @@ The main output during the experiment is the J-V-curve, which also determines th
 * Receive UDP packages from the BerryMetre
 * Process the received package and calculate current and power
 * Visualise processed data in real-time using Matplotlib
+
 The secondary functions of the script are triggered through a keyboard shortcut or a dedicated **big red button**:
 * Save a screenshot of the current measurement
 * Upload the measurement to the configured cloud storage
 * Tweet the measurement results using the configured Twitter account
 * Create a QR code and sticker of the measurement
 * Print the sticker
+
+To keep the visualisation responsive, multithreading has been implemented using the following principles:
+* The main thread visualises the data with Matplotlib using background caching and blitting, and triggers the secondary functions in a separate thread
+* A UDP thread processes incoming UDP packages
+* Keyboard inputs can trigger secondary functions in a separate thread
